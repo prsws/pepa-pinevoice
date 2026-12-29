@@ -1,0 +1,4 @@
+#!/bin/bash
+D="$(cd "$(dirname "$0")" && pwd)"
+[ -x "$D/.venv/bin/python" ] || { echo "Run ./setup.sh first." >&2; exit 1; }
+exec "$D/.venv/bin/python" "$D/pv.py" "$@"
