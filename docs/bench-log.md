@@ -108,3 +108,14 @@ Nothing flashed yet.
 **Addendum, 16:32 local: gain still unknown.** `pv micgain` got no readable answer on three tries, one of them `micgain 40`. So there is no evidence that the +40 dB setting was applied, and none that it was not. The kit sent commands while the console port was still opening and depended on a clean multi-line reply. It now waits, retries, reads the gain register directly (`p 0x20055408 1 4`) and saves the raw reply when it fails. Tested on the simulated speaker only. A restart returns the gain to the firmware default of 0 dB, so a "Hey Jarvis" test right after a restart settles whether extra gain is needed.
 
 **Addendum, 16:41 local: working state backed up.** The updated kit read 0 dB on microphone channels 1 and 2 of the real speaker. Full copy at 16:40, sha256 `5c4b93f00e53d479afdeb9bff0bb2581c81276b3fa178b6122229e1d423c84a3`: stock Hey Jarvis, wake-word partition identical to the factory copy, so the earlier wake-word write is confirmed. The copy, the 16:07 copy, the factory copy and the kit are together in one folder on the MacBook with verified checksums (not in the repo).
+
+**16:45-16:56 local: it stopped answering José, and why.** After a restart the unit did not answer José's "Hey Jarvis" at 0 dB, nor at a confirmed +40 dB. Checked over the Mac: unit healthy, on Wi-Fi, connected to Home Assistant, not muted, detector tasks running, and none of the November `_aui_recv` flood.
+
+Then the MacBook said "Hey Jarvis" through its own speakers, with wakes counted from Home Assistant's satellite states:
+
+- American voice (Samantha), full volume: woke it at every gain tried (0, 20, 30 and 40 dB on both channels, and channel 1 at 0 with channel 2 at 40); 9 of 10 tries, and the miss came during a reply.
+- British voice (Daniel): 0 of 7 tries; one was clearly on an idle unit, the others overlapped or bordered a session.
+- Spanish voice (Paulina): 0 of 4 tries, two of them on an idle unit.
+- American voice at 10% volume: woke it at +40 dB, not at 0 dB. At 2% volume: no wake at either level.
+
+**Reading.** Hardware, detector and Home Assistant path work. Stock "Hey Jarvis" looks sensitive to pronunciation, and extra gain helps with quiet speech. Weak points: few tries, synthetic voices, and the 0 dB quiet tries ran while Home Assistant still showed the unit as responding (16:53:25 to 16:54:56), so the gain comparison needs repeating. José's own voice was not measured.
