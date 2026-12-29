@@ -104,3 +104,5 @@ Nothing flashed yet.
 **Upstream, checked the same day.** Pine64 branch `ralim/mic-test`, commit `5a9b4d5`, fixes the gain handling and defaults to +18 dB. Not merged. ndom91 used 40 dB.
 
 **Next.** Read the gain register before any restart, take a full copy of the working state, then plan the new wake word.
+
+**Addendum, 16:32 local: gain still unknown.** `pv micgain` got no readable answer on three tries, one of them `micgain 40`. So there is no evidence that the +40 dB setting was applied, and none that it was not. The kit sent commands while the console port was still opening and depended on a clean multi-line reply. It now waits, retries, reads the gain register directly (`p 0x20055408 1 4`) and saves the raw reply when it fails. Tested on the simulated speaker only. A restart returns the gain to the firmware default of 0 dB, so a "Hey Jarvis" test right after a restart settles whether extra gain is needed.

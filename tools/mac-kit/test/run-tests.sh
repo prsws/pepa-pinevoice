@@ -37,6 +37,8 @@ CORRUPT=1 run boot FLASH flash-media "$W/good.bin"; check "corrupted write: not 
 cp "$W/bad.bin" "$W/unit.bin"
 run boot FLASH flash-media "$W/good.bin";  check "good write: only the wake word changed" 'cmp -s "$W/unit.bin" "$W/good.bin" && [[ $OUT == *"checksum matches"* ]]'
 run console x micgain 40;                  check "gain set and read back" '[[ $OUT == *"channel 1: +40.0 dB"* ]]'
+DROP_FIRST=1 GARBLE=1 run console x micgain 18; check "gain: first command lost, reply garbled" '[[ $OUT == *"channel 1: +18.0 dB"* ]]'
+NO_REPLY=1 run console x micgain;          check "gain: no reply is reported as unknown" '[[ $OUT == *"could NOT be read"* ]] && ls "$W"/backups/micgain-*.log >/dev/null'
 run boot x micgain 40;                     check "gain refused in flashing mode" '[[ $OUT == *STOP* ]]'
 check "no fuse writes in any run" '! grep -q FUSE "$W/journal"'
 exit $FAIL

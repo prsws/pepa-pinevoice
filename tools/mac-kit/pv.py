@@ -257,32 +257,62 @@ def cmd_console(a):
     return 0
 
 
+GAIN_REG = {1: 0x20055408, 2: 0x20055410, 3: 0x20055418}
+
+
+def talk(s, cmd, raw, seconds=1.2):
+    """Send one console command and return what came back, noise included."""
+    s.write(cmd.encode() + b"\r\n")
+    out, end = b"", time.time() + seconds
+    while time.time() < end:
+        out += s.read(4096)
+    raw += b"\n>>> " + cmd.encode() + b"\n" + out
+    return out.decode("utf-8", "replace")
+
+
+def read_gain(s, ch, raw):
+    """Read one gain register in dB. The short memory read survives the log noise best; micgain is the fallback."""
+    for cmd, pattern in [(f"p {GAIN_REG[ch]:#x} 1 4", rf"{GAIN_REG[ch]:x}:\s*(?:0x)?([0-9a-fA-F]{{8}})\b")] * 3 + \
+                        [("micgain", rf"mic d ch{ch} reg:\S+ ---> 0x([0-9a-fA-F]{{8}})\b")] * 2:
+        hit = re.search(pattern, talk(s, cmd, raw), re.I)
+        if hit:
+            v = int(hit[1], 16) >> 13 & 0x1FF
+            return (v - 512 if v > 255 else v) / 2
+    return None
+
+
 def cmd_micgain(a):
     if a.db is not None and not 0 <= a.db <= 48:
         die("choose 0 to 48 dB.")
+    raw = bytearray()
     s = open_console()
-    cmds = [] if a.db is None else [f"micgain digital {ch} {a.db}" for ch in (1, 2)]
-    s.write(b"\r\n")
-    out = b""
-    for c in cmds + ["micgain"]:
-        s.write(c.encode() + b"\r\n")
-        end = time.time() + 1.5
-        while time.time() < end:
-            out += s.read(4096)
-    s.close()
-    regs = re.findall(r"mic d ch(\d) reg:\S+ ---> 0x[0-9a-fA-F]+ -> \(13->21\):0x([0-9a-fA-F]+)", out.decode("utf-8", "replace"))
-    if not regs:
-        print("No answer to the gain command. This firmware may not have it, or the log noise hid it; run it once more.")
-        return 1
+    print("Asking the speaker (up to 20 seconds)...")
+    talk(s, "", raw, 1.5)  # the speaker drops input that arrives while the port is still opening
     got = {}
-    for ch, raw in regs:
-        v = int(raw, 16)
-        got[int(ch)] = (v - 512 if v > 255 else v) / 2
-    for ch in sorted(got):
-        print(f"channel {ch}: {got[ch]:+.1f} dB digital" + ("  (speaker reference, left alone)" if ch == 3 else ""))
+    for _ in range(3):
+        if a.db is not None:
+            for ch in (1, 2):
+                talk(s, f"micgain digital {ch} {a.db}", raw, 0.4)
+        got = {ch: read_gain(s, ch, raw) for ch in (1, 2)}
+        if a.db is None or got[1] == a.db or got[1] is None:
+            break
+    s.close()
+    if got[1] is None:
+        BACKUPS.mkdir(parents=True, exist_ok=True)
+        log = BACKUPS / f"micgain-{stamp()}.log"
+        log.write_bytes(raw)
+        os.chmod(log, 0o600)
+        text = "".join(c if c.isprintable() or c == "\n" else "" for c in raw.decode("utf-8", "replace"))
+        rows = [r.strip()[:160] for r in text.split("\n") if r.strip()]
+        quiet = [r for r in rows if not NOISE.search(r)]
+        print(f"The gain could NOT be read, so treat it as unknown. {len(raw):,} bytes came back, "
+              f"{len(rows) - len(quiet)} noise lines hidden.\n" + "\n".join(quiet[:25]) + f"\nFull reply: {log}")
+        return 1
+    for ch, v in got.items():
+        print(f"channel {ch}: " + ("could not be read" if v is None else f"{v:+.1f} dB digital"))
     if a.db is not None:
-        if got.get(1) != a.db:
-            die("the register doesn't show the value asked for.")
+        if got[1] != a.db:
+            die(f"asked for {a.db} dB, but the speaker reports {got[1]:+.1f} dB.")
         print("Set until the next restart. The wake word listens to channel 1.")
     return 0
 

@@ -15,6 +15,8 @@ def fill(n):
         d=os.read(m,65536); buf.extend(d)
 ok=lambda d=None: w(b'OK' if d is None else b'OK'+struct.pack('<H',len(d))+d)
 gain={1:0,2:0,3:0}
+regs={0x20055408:1,0x20055410:2,0x20055418:3}
+dropped=not os.environ.get('DROP_FIRST'); mute=os.environ.get('NO_REPLY')
 print('ready',flush=True)
 while True:
     fill(1)
@@ -23,8 +25,14 @@ while True:
         if i<0: fill(len(buf)+1); continue
         line=bytes(buf[:i]).strip().decode('latin1'); del buf[:i+1]
         w(b'[E] codec_input.c _aui_recv 133\r\n'*3)
+        if line and not dropped: dropped=True; continue
+        if mute: continue
+        q=re.fullmatch(r'p (0x[0-9a-f]+) 1 4',line)
+        if q and int(q[1],16) in regs:
+            v=(512+gain[regs[int(q[1],16)]]*2)&0x1ff; w(f'0x0x{int(q[1],16):08x}: {v<<13:08x}\r\n'.encode())
         g=re.fullmatch(r'micgain digital (\d) (-?\d+)',line)
         if g: gain[int(g[1])]=int(g[2]); J.write(line+'\n')
+        elif line=='micgain' and os.environ.get('GARBLE'): w(b'mic d c_aui_recvh1 re 133g:0x2\r\n')
         elif line=='micgain':
             for c in (1,2,3):
                 v=(512+gain[c]*2)&0x1ff
