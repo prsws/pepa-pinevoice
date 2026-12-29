@@ -84,3 +84,23 @@ Nothing flashed yet.
 **Change.** `fetch-model.sh` now writes 48000 (minimum + about 10%) into the flashed copy, from `config/arena.tsv`.
 
 **Still open.** Stock Hey Jarvis never woke this unit either, with an arena that fits. That is a separate problem and is tracked separately. Not verified on the device: C906 heap headroom for the bigger arena and model, and inference time.
+
+## 2026-12-29: "Hey Jarvis" wakes the unit, flashed from a Mac
+
+**State found.** Same unit as 2026-11-09, on the MacBook's USB through its dock, running normally with the USB console. Full read-only copy taken from the Mac at 16:07 (sha256 `db8fc5b36d2c181dec373f5c54c0ef8821ef4ea835c07f5f6f82aaa26bb02a2c`). It still held flash 2 of 2026-11-09: Oye Pepa! at cutoff 0.5 with a 30,000-byte arena, which cannot load.
+
+**Correction to 2026-11-10.** The 15-second reset did not restore the factory wake word. The copy shows our firmware, manufacturing image and wake-word partition still in place.
+
+**Compared with the factory copy of 2026-11-09.** Different: firmware, mfg, media, user. Identical: boot2, partition table, settings, factory data. The factory firmware has no USB console, so microphone gain cannot be adjusted live on it.
+
+**Change.** Only the wake-word partition was to be rewritten, with the factory files taken out of the 2026-11-09 copy (`pv flash-media`). The firmware stays our 2026-11-09 build. The flash output was not captured in this log.
+
+**Result.** Go/no-go test by José: the unit responds to "Hey Jarvis". Production Home Assistant recorded two complete sessions, 16:21:44 to 16:22:01 and 16:22:31 to 16:22:38 (listening, processing, responding, idle). No wake counts were taken.
+
+**What this settles.** The microphones, the on-device detector and the Home Assistant path work on this unit. The 2026-11-09 suspicion of a broken capture path is not supported.
+
+**Not settled.** The microphone gain at the time of the test was not recorded. If it was the +40 dB test setting, a restart clears it and the wake word may stop answering until the gain is built into the firmware. Why "Hey Jarvis" failed on the factory firmware in November is also open; low microphone level is the leading explanation (ndom91/pinevoice-realtime-firmware measured stock peaks at -46.8 dBFS against -13.0 on a Voice PE).
+
+**Upstream, checked the same day.** Pine64 branch `ralim/mic-test`, commit `5a9b4d5`, fixes the gain handling and defaults to +18 dB. Not merged. ndom91 used 40 dB.
+
+**Next.** Read the gain register before any restart, take a full copy of the working state, then plan the new wake word.

@@ -2,7 +2,7 @@
 
 Putting the **Oye Pepa!** wake word on a Pine64 **PineVoice** smart speaker, and keeping the record of how the unit behaves as a Pepa voice satellite.
 
-Status (2026-11-09): PineVoice is on prod HA as a Wyoming satellite and answers the hardware button. The on-device wake word is stock "Hey Jarvis" only. A rollback image exists (two identical full dumps of the stock flash, 2026-11-09) and the Oye Pepa! image is built. Nothing has been flashed yet.
+Status (2026-12-29): the unit answers to stock **"Hey Jarvis"** for the first time and completes conversations through production Home Assistant. It runs our 2026-11-09 firmware build with the factory wake-word files. Whether it needs raised microphone gain is still open (see docs/bench-log.md). Flashing now works from a Mac with [tools/mac-kit](tools/mac-kit).
 
 ## What this repo is
 
@@ -25,13 +25,30 @@ scripts/restore-stock.sh              # back to Hey Jarvis (then build + flash a
 
 Options: `fetch-model.sh --cutoff 0.95` lowers the detection threshold in the flashed copy. `fetch-model.sh` also sets the tensor arena from `config/arena.tsv` (48000 for Oye Pepa!; the upstream manifest's 30000 is too small for this firmware), and `--arena N` overrides it. For a model not in that table, run `scripts/probe-arena.sh` after `prepare.sh` to measure it. `prepare.sh --rename` patches the C906 loader to use `oye_pepa.*` filenames instead of hijacking the Jarvis slot. `prepare.sh --label` patches `wyoming.c` so the satellite advertises "oye pepa". Start without either.
 
+## From a Mac: tools/mac-kit
+
+Identifies, backs up, inspects, tunes and flashes the wake word over USB, without Docker or a Linux host. Building firmware still needs the steps above.
+
+```sh
+cd tools/mac-kit && ./setup.sh        # finds Python 3.12 or 3.11, or fetches a private one with uv
+./pv status                           # on USB? running normally or in flashing mode?
+./pv dump                             # READ-ONLY full copy to ~/pinevoice-backup
+./pv inspect COPY.bin --ref OTHER.bin # which wake word it holds, whether it can load, what differs
+./pv micgain 40                       # digital microphone gain, until the next restart (firmware with the USB console)
+./pv flash-media IMAGE_OR_COPY.bin    # writes the wake-word partition only, after you type FLASH
+./test/run-tests.sh                   # simulated PineVoice, no hardware (Linux)
+```
+
+- It pins `bflb-iot-tool` 1.10.0 and replaces that tool's default settings with Pine64's own file (`pine64_eflash_loader_cfg.ini`, copied from the pinned SDK). The tool's defaults have chip fuse writing (`burn_en`) and compressed writes switched on; the kit stops if either is on.
+- Python 3.13 and later cannot run the tool: it imports `telnetlib`, which 3.13 removed.
+- It refuses to write without a full copy in `~/pinevoice-backup`, or when a known model needs more working memory than its manifest gives. It reports success only when the speaker's own checksum matches.
+
 ## Before flashing
 
-- **Where to flash from.** The Bouffalo flash tool in the SDK is `bflb_iot_tool-ubuntu`, a Linux binary, and the YoC build also calls it. Build and flash on an x86-64 Linux host. Docker Desktop on a Mac cannot pass the USB serial port through. Not verified: whether Bouffalo's macOS Dev Cube could write only the media partition (offset `0xEE8000`, size `0xB8000`) from `littlefs.bin`.
+- **Where to flash from.** The Bouffalo flash tool in the SDK is `bflb_iot_tool-ubuntu`, a Linux binary, and the YoC build also calls it. Build and flash on an x86-64 Linux host. Docker Desktop on a Mac cannot pass the USB serial port through. To change only the wake word from a Mac, use `tools/mac-kit`.
 - **Bootloader mode.** Power off, hold the center ring button, power on, start the flash within seconds.
 - **`full` matters.** `flash.sh` without `full` flashes firmware only, so the model would not change. `scripts/flash.sh` always passes it.
 - **Take the rollback image first.** `scripts/dump-flash.sh` reads the whole 16 MiB flash (0x000000-0xFFFFFF) to `~/pinevoice-backup/pinevoice-full-<timestamp>.bin` plus a `.sha256`, and keeps it only if it is exactly 16,777,216 bytes. It writes nothing to the unit. Take two dumps (bootloader mode again in between) and compare the hashes. Done on 2026-11-09: both matched (see docs/bench-log.md). The image can contain Wi-Fi credentials: it lives outside the repo and `.gitignore` also excludes `backups/` and `*.bin`. `restore-stock.sh` only restores the stock model file in the build tree; it is not the same as rolling the unit back from the dump. Writing the dump back to the unit has not been tried (see docs/how-it-works.md, "Reading the flash").
-- **Guest room.** The unit is slated for the guest room next week. Flashing takes it offline, so do this first, and keep `restore-stock.sh` ready.
 
 ## Unknowns
 
@@ -46,6 +63,7 @@ Options: `fetch-model.sh --cutoff 0.95` lowers the detection threshold in the fl
 scripts/   fetch-model, prepare, probe-arena, build, dump-flash, flash, restore-stock
 config/    arena.tsv: measured tensor arena per model (sha256)
 tools/     arena-probe: loads a model the way the C906 firmware does and finds its minimum arena
+           mac-kit: identify, back up, inspect, tune and flash the wake word from a Mac
 patches/   optional patches against the SDK submodules (verified to apply to the pinned commits)
 models/    downloaded model + stock backup (gitignored)
 docs/      how-it-works.md, bench-log.md (append-only)

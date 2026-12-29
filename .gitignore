@@ -6,3 +6,5 @@ models/*
 backups/
 *.bin
 tools/arena-probe/build/
+.venv/
+__pycache__/
