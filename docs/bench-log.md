@@ -119,3 +119,13 @@ Then the MacBook said "Hey Jarvis" through its own speakers, with wakes counted 
 - American voice at 10% volume: woke it at +40 dB, not at 0 dB. At 2% volume: no wake at either level.
 
 **Reading.** Hardware, detector and Home Assistant path work. Stock "Hey Jarvis" looks sensitive to pronunciation, and extra gain helps with quiet speech. Weak points: few tries, synthetic voices, and the 0 dB quiet tries ran while Home Assistant still showed the unit as responding (16:53:25 to 16:54:56), so the gain comparison needs repeating. José's own voice was not measured.
+
+## 2026-12-29 17:22: "Oye Pepa!" works on the PineVoice
+
+**Change.** Wake-word partition only. The image came from the 16:07 full copy (the November "Oye Pepa" test image) with two settings edited in place: tensor arena 30000 to 48000, cutoff 0.5 to 0.9. Three bytes differ out of 753,664; the model is unchanged (sha256 starts `3bc32c76de0841b4`). Image sha256 `3486ab64e68ae092e2183201b3139fa9d2d3051bfe749c8e77520187cbb4212f`. José flashed it with the Mac kit at 17:22 and the speaker's own checksum matches.
+
+**Result.** José: it works. Production Home Assistant logged a session from 17:22:37 to 17:22:48 and another starting 17:23:01. Gain read back as +40 dB on both microphone channels.
+
+**What this settles.** The arena was what stopped "Oye Pepa!" from running in November. The chip has room for the full-size model, so a smaller model is not needed for it to fit.
+
+**Not tested.** Waking at 0 dB, which is what a restart returns to. Miss rate, false wake-ups, distance, and speech stutter.

@@ -41,7 +41,7 @@ Measured with `scripts/probe-arena.sh` (the SDK's own `tflite_micro`, the same 2
 
 - **Why Oye Pepa! needs more.** It is the Okay Nabu network layout with the filter counts doubled (64/128 instead of 32/64). It also runs every 20 ms (2 feature slices per inference) instead of every 30 ms. That gives about 81k weights against 21.6k for Jarvis. The size comes from the training configuration, not from the length of the phrase.
 - **Use a 64-bit host.** The C906 is RV64. A 32-bit build of the probe needs less (38,852 bytes for Oye Pepa!) because pointers are smaller, and would undercount.
-- **Not verified on the device.** Whether the C906 heap has room for the 48 KB arena plus the 138 KB model buffer (the C906 image is linked into a 4 MiB pSRAM region, `boards/bl606p_pinevoice_c906/gcc_flash_c906.ld`). How long one inference takes on the C906. On the host it is about 3.5x Jarvis per inference, and about 5x per second of audio because it also runs more often.
+- **Runs on the device (2026-12-29).** The unit woke to "Oye Pepa!" with the 48,000-byte arena, so the C906 has room for the arena plus the 138 KB model buffer. How long one inference takes on the C906 was not measured. On the host it is about 3.5x Jarvis per inference, and about 5x per second of audio because it also runs more often.
 
 ## The Wyoming side
 
@@ -86,6 +86,5 @@ Pine64's software page says future firmware updates are expected to support cust
 
 ## Not verified
 
-- Anything about how the loaded model performs. The model has never loaded on the unit: the 2026-11-09 flashes used the too-small arena (see docs/bench-log.md, 2026-11-10).
-- Whether the C906 heap has room for the 48,000-byte arena plus the 137,984-byte model buffer (see "Tensor arena"). The manifest's 30000 is too small; that part is measured.
+- How well the loaded model performs: miss rate, false wake-ups, and whether it wakes at 0 dB gain. It loads and wakes (2026-12-29), nothing was counted.
 - Whether the unit's mute button cuts the mic electrically.

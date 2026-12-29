@@ -2,7 +2,7 @@
 
 Putting the **Oye Pepa!** wake word on a Pine64 **PineVoice** smart speaker, and keeping the record of how the unit behaves as a Pepa voice satellite.
 
-Status (2026-12-29): the unit answers to stock **"Hey Jarvis"** for the first time and completes conversations through production Home Assistant. It runs our 2026-11-09 firmware build with the factory wake-word files. Whether it needs raised microphone gain is still open (see docs/bench-log.md). Flashing now works from a Mac with [tools/mac-kit](tools/mac-kit).
+Status (2026-12-29): the unit answers to **"Oye Pepa!"** and completes conversations through production Home Assistant. It runs our 2026-11-09 firmware build with the full 137,984-byte model, a 48,000-byte tensor arena and cutoff 0.9. Tested only at +40 dB microphone gain, which a restart resets to 0 dB (see docs/bench-log.md). Flashing works from a Mac with [tools/mac-kit](tools/mac-kit).
 
 ## What this repo is
 
